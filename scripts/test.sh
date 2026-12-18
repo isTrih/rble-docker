@@ -30,6 +30,23 @@ snapshot=$(in_server sha256sum /data/rble.ini)
 docker compose up --force-recreate -d --wait --wait-timeout 100
 test "$(in_server sha256sum /data/rble.ini)" = "$snapshot"
 check_network
+archive=$(bash scripts/backup.sh | sed -n 's/^Backup: //p')
+test -s "$archive"
+test "$(stat -c %a "$archive")" = 600
+image=$(docker compose images -q server)
+# A disposable, anonymous /data volume isolates this recovery drill.
+restored=$(docker run -i --rm --network none --cap-drop ALL --entrypoint sh "$image" \
+  -ec 'cd /data && tar -xzf - && test -s rble.sqlite && sha256sum /data/rble.ini' < "$archive")
+test "$restored" = "$snapshot"
+python3 - "$archive" <<'PY'
+import sqlite3, sys, tarfile
+with tarfile.open(sys.argv[1]) as archive, sqlite3.connect(":memory:") as db:
+    db.deserialize(archive.extractfile("./rble.sqlite").read())
+    assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    assert db.execute("SELECT count(*) FROM users WHERE user_id=0").fetchone()[0] == 1
+PY
+echo "PASS offline archive, isolated restore and SQLite integrity"
+check_network
 if docker compose logs | grep -E 'serverpassword=|[0-9a-f]{48}' >/dev/null; then
   echo 'Unexpected secret-like data in service logs' >&2
   exit 1
