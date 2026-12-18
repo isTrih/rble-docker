@@ -1,0 +1,10 @@
+.env
+*.ini
+*.sqlite*
+*.pem
+*.key
+*.tgz
+*.tar*
+backups/
+data/
+*.secret

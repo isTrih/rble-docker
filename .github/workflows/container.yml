@@ -1,0 +1,26 @@
+name: Linux container
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build pinned Rble and wait for readiness
+        run: |
+          docker compose config -q
+          docker compose up -d --build --wait --wait-timeout 100
+      - name: Verify network, privileges and persistent volume
+        run: bash scripts/test.sh
+      - if: failure()
+        run: docker compose logs --tail 80
+      - if: always()
+        run: docker compose down --volumes

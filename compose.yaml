@@ -1,0 +1,24 @@
+services:
+  server:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777
+    ports:
+      - "${RBLE_BIND_IP:-127.0.0.1}:${RBLE_PORT:-64738}:64738/tcp"
+      - "${RBLE_BIND_IP:-127.0.0.1}:${RBLE_PORT:-64738}:64738/udp"
+    volumes:
+      - state:/data
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  state:

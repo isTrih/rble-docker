@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
-
-set -e
-set -x
-
-BRANCH_ARGS=()
-if [[ -n "$MUMBLE_VERSION" && ! "$MUMBLE_VERSION" == "latest" ]]; then
-	# --branch also accepts tags. Selecting the version here (instead of
-	# checking it out afterwards) makes sure the submodules are cloned at the
-	# commits pinned by that version.
-	BRANCH_ARGS=(--branch "$MUMBLE_VERSION")
-fi
-
-git clone --depth 1 --recurse-submodules --shallow-submodules -c advice.detachedHead=false "${BRANCH_ARGS[@]}" https://github.com/mumble-voip/mumble/ /mumble/repo
+# Fetch only the pinned Rble server. Do not follow a moving release branch.
+set -euo pipefail
+[[ $1 =~ ^[0-9a-f]{40}$ ]]
+git init -q
+git remote add origin https://github.com/isTrih/rble.git
+git fetch --depth=1 origin "$1"
+git checkout --quiet --detach FETCH_HEAD
+git rev-parse HEAD > REVISION
+test "$(cat REVISION)" = "$1"
+git submodule update --init --depth=1 --jobs 4

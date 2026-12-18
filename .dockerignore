@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!LICENSE
+!entrypoint.sh
+!scripts/
+!scripts/*.sh
