@@ -42,6 +42,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - if: failure()
-        run: docker compose logs --tail 80
+        run: docker compose ps --all --format '{{.Service}} {{.State}} {{.Health}}'
       - if: always()
         run: docker compose down --volumes

@@ -1,35 +1,106 @@
 # Rble Docker
 
-[服务端 · Server](https://github.com/isTrih/rble) · [中文文档](https://istrih.github.io/rble-docs/) · [English documentation](https://istrih.github.io/rble-docs/en/)
+[服务端 · Server](https://github.com/isTrih/rble) · [中文部署指南](https://github.com/isTrih/rble-docs/blob/feat/bilingual-rble/guides/zh/managed.md) · [English installation guide](https://github.com/isTrih/rble-docs/blob/feat/bilingual-rble/guides/en/managed.md)
 
-在 Linux 上使用 Docker Engine 和 Compose v2 构建 Rble。多阶段构建固定 [Rble 提交](https://github.com/isTrih/rble/commit/d9836588a9d5d047acb1d747df42826b5fed721a)，只复制服务端、配置模板及许可文件。镜像以非 root 用户运行，默认仅在宿主机回环地址发布端口。
+在 Linux 上使用 Docker Engine、BuildKit 和新版 Compose v2。默认仅发布回环端口。两个部署模式独立选择，切换前先完成备份与恢复演练。
 
-Build the [pinned Rble server](https://github.com/isTrih/rble/commit/d9836588a9d5d047acb1d747df42826b5fed721a) on Linux with Docker Engine and Compose v2. The runtime operates as UID 10001 with a read-only root filesystem. No client, build tools or source tree are shipped.
+| 模式 · Mode | 入口 · Entry | 内容 · Services |
+| --- | --- | --- |
+| 账号托管 · Managed | [compose.managed.yaml](compose.managed.yaml) + [compose.storage.yaml](compose.storage.yaml) | Rust HTTPS/WSS 64739，语音 TLS/UDP 64738，两套 SQLite |
+| 独立语音 · Standalone | [compose.yaml](compose.yaml) | Guest voice only, pinned [legacy relay](https://github.com/isTrih/rble/commit/d9836588a9d5d047acb1d747df42826b5fed721a) |
 
-## 启动 · Start
+## 托管模式 · Managed deployment
+
+### 1. 固定源码构建 · Build
+
+In a new directory, check out these two repositories side by side. Use a local Linux Docker context. The [build workflow](.github/workflows/managed.yml) pins the reviewed public core commit. Keep this shell and directory for all managed commands.
+
+```sh
+git clone --branch feat/identity-compose https://github.com/isTrih/rble-docker.git
+git clone --branch feat/rust-identity-core https://github.com/isTrih/rble.git
+cd rble-docker
+export RBLE_REV=$(sed -n 's/^  RBLE_REV: //p' .github/workflows/managed.yml)
+test "${#RBLE_REV}" -eq 40
+git -C ../rble switch --detach "$RBLE_REV"
+git -C ../rble submodule update --init --recursive
+export COMPOSE_PROJECT_NAME=rble-managed
+export COMPOSE_FILE=compose.managed.yaml:compose.storage.yaml
+export RBLE_DATA_ROOT=/srv/rble-data
+docker compose config -q
+docker compose build
+bash scripts/test-managed.sh
+```
+
+测试在独立项目中生成短期证书和临时目录，关闭外部网络与端口，验证证书匹配、空库拒绝、初始化、两端 TLS、容器权限与重建后的持久化。测试不会启动正式项目。
+
+### 2. 全新安装 · Provision once
+
+Supply a valid certificate chain and matching PEM key, with a name or IP that clients will verify. Use a trusted, existing parent directory. The script refuses to replace an existing root. Store secrets outside all checkouts. On Linux with UID remapping, verify the host mappings for container UID 10001.
+
+```sh
+sudo bash scripts/prepare-managed.sh "$RBLE_DATA_ROOT" /etc/rble/tls/fullchain.pem /etc/rble/tls/privkey.pem
+docker compose run --rm -T --no-deps accounts init
+docker compose up -d --wait --no-build --pull never
+docker compose ps
+docker compose exec -T accounts rble-accounts check
+docker compose exec -T server rble-health
+```
+
+首次 Owner 邀请保存在受限目录的 `private/first-admin.invite`，仅通过安全渠道交付。完成首次注册后核对引导文件已移除。普通邀请使用管理接口创建。管理台默认关闭，启用时将 `RBLE_ADMIN_ORIGIN` 设为精确的 HTTPS 来源，访问同源 `/admin/`。浏览器跨域许可单独由 `RBLE_CORS_ORIGINS` 控制。
+
+| 持久路径 · Under `RBLE_DATA_ROOT` | 用途 · Contents |
+| --- | --- |
+| `accounts/registry.sqlite` | Accounts, roles, cosmetics, sessions, channel messages and audit |
+| `private/` | Account TLS chain, private key and one-use bootstrap file |
+| `voice/` | Voice state `rble.sqlite`, `rble.ini` and the relay's TLS pair |
+| `czdb/` | Optional versioned IPv4 and IPv6 databases |
+
+The services share only a restricted Unix socket volume. Both run as UID 10001 with read-only root filesystems and no added capabilities. Accounts must be healthy before voice starts. Loss of the identity service closes admission and expires voice leases. Guest and SuperUser login are disabled in managed mode.
+
+### 3. 可选归属地 · Optional IP regions
+
+追加 `:compose.czdb.yaml` 并指定 `CZDB_KEY_FILE`，使用受保护的宿主机文件和只读数据。自动更新模式再追加 `:compose.czdb-auto.yaml` 并指定 `CZDB_DOWNLOAD_URL_FILE`，只给予 accounts 对数据库目录的写权限。两个文件均须可由服务 UID 读取。禁止把下载链接或密钥放进 Git、日志或命令行。
+
+Automatic mode checks after 15 days and skips downloads at the same version. It validates both files before switching. If an external updater changed `czdb/current` atomically, verify first and signal the identity process. Voice continues running.
+
+```sh
+docker compose exec -T accounts rble-accounts check-czdb
+docker compose kill -s SIGUSR1 accounts
+```
+
+### 4. 更新与恢复 · Upgrade and restore
+
+- Default ports bind to `127.0.0.1`. Before public access, configure `RBLE_BIND_IP`, TLS and network policy. Keep `allowping=true` inside voice for the health check. Keep the managed project name, storage mounts and overlays consistent between commands.
+- 托管版语音可用 `docker compose kill -s HUP server` 热更新 `registerName`、`welcometext`、`serverpassword`、`timeout`、`textmessagelength` 和 `bandwidth`（16000–558000 bit/s）。无效批次整批拒绝。访客密码在托管认证中不生效。已配置的语音证书可用 `SIGUSR1` 重读。
+- Back up both databases, private files, TLS, configuration and versioned location data at the same quiescent point. Stop writes first. Check both databases for integrity on an isolated restore. Record both previous image IDs and the Compose revision. Never remove persistent volumes from an active deployment.
+- 先在隔离目录验证新镜像和迁移。停写并确认频道空闲后使用原项目、原服务名与原挂载替换镜像。若已迁移数据库，回滚时配套恢复升级前的两库、私有文件和两个旧镜像，核对撤销记录后再开放访问。详见[备份与恢复](https://github.com/isTrih/rble-docs/blob/feat/bilingual-rble/guides/zh/backup.md)。
+
+### 离线包 · Offline bundle
+
+Download `rble-managed-linux-amd64` from a successful [managed build](https://github.com/isTrih/rble-docker/actions/workflows/managed.yml). Verify the source revisions against the trusted run and compare checksums before importing. Select the two versioned images via `RBLE_MANAGED_IMAGE` and `RBLE_ACCOUNT_IMAGE`. Continue with provisioning only for a new installation.
+
+```sh
+sha256sum -c SHA256SUMS
+docker image load -i rble-managed-linux-amd64.tar.gz
+export RBLE_MANAGED_IMAGE=$(sed -n '1p' images.txt)
+export RBLE_ACCOUNT_IMAGE=$(sed -n '2p' images.txt)
+docker image inspect --format '{{.Id}} {{.Architecture}}' "$RBLE_MANAGED_IMAGE" "$RBLE_ACCOUNT_IMAGE"
+```
+
+镜像加速前缀直接放在完整镜像引用前，保留命名空间、仓库和版本，并校验发布方摘要。带路径的前缀不能用于 Docker 守护进程的 `insecure-registries`。
+
+## 独立语音 · Standalone voice
+
+Use a fresh shell without the managed environment. This mode preserves the original guest relay and named volume. Keep projects and storage separate. The legacy workflow produces a single `rble-docker-linux-amd64` artifact.
 
 ```sh
 git clone https://github.com/isTrih/rble-docker.git
 cd rble-docker
 docker compose up -d --build --wait
 docker compose ps
-docker compose logs --tail 30 server
 ```
 
-- 默认映射 `127.0.0.1:64738` 的 TCP 和 UDP。容器内监听 `0.0.0.0:64738`。同一 Docker 网络内也可访问服务，请隔离不受信任的容器。
-- Host ports default to TCP and UDP on `127.0.0.1:64738`. The process listens on `0.0.0.0:64738` inside the container. Isolate untrusted containers on other networks.
-- 首次启动在持久卷 `state` 中生成 `/data/rble.ini` 和随机访客密码。数据库在 `/data/rble.sqlite`。勿公开配置、私钥、数据库或备份。
-- First boot writes a private configuration with a random guest password to `/data/rble.ini` on volume `state`. SQLite data lives in `/data/rble.sqlite`. Protect the whole volume and its backups.
-
-在私密终端查看访客密码。Use a private terminal to read the guest password.
-
-```sh
-docker compose exec -T server sed -n 's/^serverpassword=//p' /data/rble.ini
-```
-
-## 管理员 · SuperUser
-
-首次启动禁用管理员密码登录。停服后使用标准输入设置。SuperUser password login starts disabled. Stop the server before writing to the same database. The following command uses systemd's hidden prompt.
+首次启动在 `state` 持久卷内生成私密 `/data/rble.ini` 与随机访客密码，语音库在 `/data/rble.sqlite`。使用受保护的编辑器与安全渠道管理配置。仅在停服后用标准输入设置 SuperUser 密码。
 
 ```sh
 docker compose stop server
@@ -37,47 +108,10 @@ systemd-ask-password 'Rble SuperUser' | docker compose run --rm -T --no-deps ser
 docker compose up -d --wait
 ```
 
-## 配置 · Configure
+The pinned standalone image supports five live settings via `SIGHUP`, covering `registerName`, `welcometext`, `serverpassword`, `timeout` and `textmessagelength`. A bandwidth change on this image requires restart. Existing external certificates can be reloaded via `SIGUSR1`.
 
-保留容器内端口和 `allowping=true` 以便健康检查。对外提供服务前请配置可信证书、限制防火墙来源并检查访客密码。在 `.env` 中用 `RBLE_BIND_IP` 指定宿主机实际地址，用 `RBLE_PORT` 指定宿主机端口，再执行 `docker compose up -d --wait`。
-
-Keep the internal port and `allowping=true` for the health check. Before publishing, install a trusted certificate, restrict network access and verify the guest password. Set `RBLE_BIND_IP` to the intended host IPv4 address and `RBLE_PORT` to the external port in `.env`, then run `docker compose up -d --wait`.
-
-```sh
-umask 077
-docker compose exec -T server cat /data/rble.ini > rble.ini
-# Edit rble.ini privately. 在本机编辑 rble.ini。
-docker compose exec -T server sh -ec 'umask 077; cat > /data/rble.ini.new; test -s /data/rble.ini.new; mv /data/rble.ini.new /data/rble.ini' < rble.ini
-docker compose kill -s HUP server
-docker compose logs --tail 10 server
-```
-
-`SIGHUP` 热更新非空的 `registerName`、`welcometext`、`serverpassword`、`timeout` 和 `textmessagelength`。看到 `Rble live settings applied` 表示校验通过。出错时修正磁盘文件再重试。其他设置需要重启，更新已配置的外部证书文件可用 `SIGUSR1`。
-
-SIGHUP reloads non-empty values for the five settings above. Confirm `Rble live settings applied` in the log. If validation fails, fix the file and try again. See [limits and behavior](https://github.com/isTrih/rble#热更新--live-reload). Use SIGUSR1 to refresh existing external certificate files. Restart for other changes.
-
-### 离线镜像 · Offline image
-
-在 [Actions](https://github.com/isTrih/rble-docker/actions/workflows/container.yml) 的成功主分支运行中下载 `rble-docker-linux-amd64`，解压并在目标主机执行下列命令。归档包含运行镜像，不含任何服务器凭据或运行数据。
-
-Download and unzip the artifact from a successful main branch run. Verify it before loading on the destination Linux amd64 host. The image contains no site configuration or persistent data.
-
-```sh
-sha256sum -c SHA256SUMS
-docker load -i rble-linux-amd64.tar.gz
-docker image inspect "$(cat image.txt)" --format '{{.Id}}'
-```
-
-## 备份 · Backup
-
-```sh
-bash scripts/backup.sh
-```
-
-脚本会短暂停服。备份含密码和证书，请离线加密保存。不要对正在使用的项目执行 `docker compose down -v`，它会删除持久卷。
-
-The script briefly stops a running server and restarts it on exit. Encrypt the archive at rest. Avoid `docker compose down -v` on a live project because it removes the state volume.
+`bash scripts/backup.sh` 只适用于独立语音模式，会短暂停服。备份含敏感配置，请离线加密保存。托管模式请使用上面的双库恢复流程。
 
 ## 来源 · Attribution
 
-Independent adaptation of [mumble-voip/mumble-docker](https://github.com/mumble-voip/mumble-docker/tree/bdde685b4b6aff730e01014915e248f7efc9c8cb). See [LICENSE](LICENSE) and the [server license](https://github.com/isTrih/rble/blob/main/LICENSE).
+Independent adaptation of [mumble-voip/mumble-docker](https://github.com/mumble-voip/mumble-docker/tree/bdde685b4b6aff730e01014915e248f7efc9c8cb). Preserve the [Docker license](LICENSE) and [server license](https://github.com/isTrih/rble/blob/main/LICENSE).

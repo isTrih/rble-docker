@@ -1,0 +1,18 @@
+# Overlay only for compose.managed.yaml. Set an absolute RBLE_DATA_ROOT.
+services:
+  accounts:
+    volumes:
+      - type: bind
+        source: ${RBLE_DATA_ROOT:?absolute persistent data root}/accounts
+        target: /accounts
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${RBLE_DATA_ROOT:?absolute persistent data root}/private
+        target: /private
+        bind: {create_host_path: false}
+  server:
+    volumes:
+      - type: bind
+        source: ${RBLE_DATA_ROOT:?absolute persistent data root}/voice
+        target: /data
+        bind: {create_host_path: false}

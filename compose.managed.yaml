@@ -1,0 +1,73 @@
+# Separate from standalone compose.yaml. Initialize accounts and provide TLS files first.
+x-sandbox: &sandbox
+  restart: unless-stopped
+  read_only: true
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777
+  stop_grace_period: 30s
+  pids_limit: 128
+  logging:
+    driver: json-file
+    options: {max-size: "5m", max-file: "3"}
+
+services:
+  accounts:
+    <<: *sandbox
+    image: ${RBLE_ACCOUNT_IMAGE:-rble-accounts:dev}
+    pull_policy: never
+    build:
+      context: ${RBLE_SOURCE:-../rble}
+      dockerfile: ${RBLE_DOCKER_DIR:-../rble-docker}/Accounts.Dockerfile
+      args:
+        RBLE_REV: ${RBLE_REV:-local}
+    mem_limit: 128m
+    environment:
+      RBLE_ACCOUNT_HOST: 0.0.0.0
+      RBLE_CORS_ORIGINS: ${RBLE_CORS_ORIGINS:-}
+      RBLE_ADMIN_ORIGIN: ${RBLE_ADMIN_ORIGIN:-}
+      RBLE_INVITE_CODE_FILE: ${RBLE_INVITE_CODE_FILE:-}
+      RBLE_INVITE_USES: ${RBLE_INVITE_USES:-1}
+      RBLE_INVITE_HOURS: ${RBLE_INVITE_HOURS:-168}
+    volumes:
+      - identity:/accounts
+      - private:/private
+      - auth:/run/rble
+    ports:
+      - "${RBLE_BIND_IP:-127.0.0.1}:${RBLE_ACCOUNT_PORT:-64739}:64739/tcp"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/rble-accounts", "check"]
+      interval: 15s
+      timeout: 4s
+      start_period: 10s
+      retries: 3
+  server:
+    <<: *sandbox
+    image: ${RBLE_MANAGED_IMAGE:-rble-managed:dev}
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Managed.Dockerfile
+      additional_contexts:
+        source: ${RBLE_SOURCE:-../rble}
+      args:
+        RBLE_REV: ${RBLE_REV:-local}
+    mem_limit: 192m
+    depends_on:
+      accounts: {condition: service_healthy}
+    environment:
+      RBLE_AUTH_SOCKET: /run/rble/auth.sock
+    volumes:
+      - state:/data
+      - auth:/run/rble:ro
+    ports:
+      - "${RBLE_BIND_IP:-127.0.0.1}:${RBLE_PORT:-64738}:64738/tcp"
+      - "${RBLE_BIND_IP:-127.0.0.1}:${RBLE_PORT:-64738}:64738/udp"
+
+volumes:
+  identity:
+  private:
+  auth:
+  state:

@@ -1,0 +1,18 @@
+# Optional offline database mount. No download credentials enter the application.
+services:
+  accounts:
+    mem_limit: 224m
+    volumes:
+      - type: bind
+        source: ${RBLE_CZDB_ROOT:-${RBLE_DATA_ROOT:?absolute persistent data root}/czdb}
+        target: /czdb
+        read_only: true
+        bind: {create_host_path: false}
+    environment:
+      CZDB_DIR: /czdb/current
+      CZDB_KEY_FILE: /run/secrets/czdb_key
+    secrets:
+      - czdb_key
+secrets:
+  czdb_key:
+    file: ${CZDB_KEY_FILE:?path to the private key file}

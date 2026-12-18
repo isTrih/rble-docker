@@ -1,0 +1,69 @@
+name: Managed voice and identity
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RBLE_REV: ac929c356614073b4de8bbf091e8ab25238e43c7
+  COMPOSE_PROJECT_NAME: rble-ci
+  COMPOSE_FILE: compose.managed.yaml:compose.storage.yaml
+  RBLE_DATA_ROOT: ${{ github.workspace }}/disposable
+  RBLE_MANAGED_IMAGE: rble-managed:${{ github.sha }}
+  RBLE_ACCOUNT_IMAGE: rble-accounts:${{ github.sha }}
+jobs:
+  managed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: rble-docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: rble-docker
+          persist-credentials: false
+      - name: Fetch the pinned public server source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: isTrih/rble
+          path: rble
+          ref: ${{ env.RBLE_REV }}
+          submodules: true
+          persist-credentials: false
+      - name: Validate Compose and build managed runtime images
+        run: |
+          test "$(git -C ../rble rev-parse HEAD)" = "$RBLE_REV"
+          shellcheck scripts/prepare-managed.sh scripts/test-managed.sh
+          docker compose config -q
+          docker compose build
+          for image in "$RBLE_MANAGED_IMAGE" "$RBLE_ACCOUNT_IMAGE"; do
+            test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$RBLE_REV"
+          done
+      - name: Check provisioning, dual TLS, fail-closed startup and persistent storage
+        run: bash scripts/test-managed.sh
+      - name: Export only the two tested runtime images and their source revisions
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir out
+          printf '%s\n' "$GITHUB_SHA" > out/compose-revision.txt
+          printf '%s\n' "$RBLE_REV" > out/server-revision.txt
+          printf '%s\n' "$RBLE_MANAGED_IMAGE" "$RBLE_ACCOUNT_IMAGE" > out/images.txt
+          docker save "$RBLE_MANAGED_IMAGE" "$RBLE_ACCOUNT_IMAGE" | gzip -6 > out/rble-managed-linux-amd64.tar.gz
+          cd out
+          sha256sum rble-managed-linux-amd64.tar.gz images.txt compose-revision.txt server-revision.txt > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: rble-managed-linux-amd64
+          path: |
+            rble-docker/out/rble-managed-linux-amd64.tar.gz
+            rble-docker/out/images.txt
+            rble-docker/out/compose-revision.txt
+            rble-docker/out/server-revision.txt
+            rble-docker/out/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0

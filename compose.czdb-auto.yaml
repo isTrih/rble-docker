@@ -1,0 +1,16 @@
+# Add AFTER compose.czdb.yaml only when the identity service should check CZ88 itself.
+services:
+  accounts:
+    volumes:
+      - type: bind
+        source: ${RBLE_CZDB_ROOT:-${RBLE_DATA_ROOT:?absolute persistent data root}/czdb}
+        target: /czdb
+        read_only: false
+        bind: {create_host_path: false}
+    environment:
+      CZDB_DOWNLOAD_URL_FILE: /run/secrets/czdb_download_url
+    secrets:
+      - czdb_download_url
+secrets:
+  czdb_download_url:
+    file: ${CZDB_DOWNLOAD_URL_FILE:?path to the private download URL file}
