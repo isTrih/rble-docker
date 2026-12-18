@@ -3,7 +3,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git
 COPY scripts/clone.sh scripts/build.sh /build/
 WORKDIR /src
-ARG RBLE_REV=7fc1afb93d41e0d0cbb92a80056dbfd4c2374708
+ARG RBLE_REV=d9836588a9d5d047acb1d747df42826b5fed721a
 RUN bash /build/clone.sh "$RBLE_REV" && apt-get update && bash /build/build.sh
 
 FROM ubuntu:24.04

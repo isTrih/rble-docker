@@ -2,9 +2,9 @@
 
 [服务端 · Server](https://github.com/isTrih/rble) · [中文文档](https://istrih.github.io/rble-docs/) · [English documentation](https://istrih.github.io/rble-docs/en/)
 
-在 Linux 上使用 Docker Engine 和 Compose v2 构建 Rble。多阶段构建固定 [Rble 提交](https://github.com/isTrih/rble/commit/7fc1afb93d41e0d0cbb92a80056dbfd4c2374708)，只复制服务端、配置模板及许可文件。镜像以非 root 用户运行，默认仅在宿主机回环地址发布端口。
+在 Linux 上使用 Docker Engine 和 Compose v2 构建 Rble。多阶段构建固定 [Rble 提交](https://github.com/isTrih/rble/commit/d9836588a9d5d047acb1d747df42826b5fed721a)，只复制服务端、配置模板及许可文件。镜像以非 root 用户运行，默认仅在宿主机回环地址发布端口。
 
-Build the [pinned Rble server](https://github.com/isTrih/rble/commit/7fc1afb93d41e0d0cbb92a80056dbfd4c2374708) on Linux with Docker Engine and Compose v2. The runtime operates as UID 10001 with a read-only root filesystem. No client, build tools or source tree are shipped.
+Build the [pinned Rble server](https://github.com/isTrih/rble/commit/d9836588a9d5d047acb1d747df42826b5fed721a) on Linux with Docker Engine and Compose v2. The runtime operates as UID 10001 with a read-only root filesystem. No client, build tools or source tree are shipped.
 
 ## 启动 · Start
 
@@ -48,7 +48,24 @@ umask 077
 docker compose exec -T server cat /data/rble.ini > rble.ini
 # Edit rble.ini privately. 在本机编辑 rble.ini。
 docker compose exec -T server sh -ec 'umask 077; cat > /data/rble.ini.new; test -s /data/rble.ini.new; mv /data/rble.ini.new /data/rble.ini' < rble.ini
-docker compose restart server
+docker compose kill -s HUP server
+docker compose logs --tail 10 server
+```
+
+`SIGHUP` 热更新非空的 `registerName`、`welcometext`、`serverpassword`、`timeout` 和 `textmessagelength`。看到 `Rble live settings applied` 表示校验通过。出错时修正磁盘文件再重试。其他设置需要重启，更新已配置的外部证书文件可用 `SIGUSR1`。
+
+SIGHUP reloads non-empty values for the five settings above. Confirm `Rble live settings applied` in the log. If validation fails, fix the file and try again. See [limits and behavior](https://github.com/isTrih/rble#热更新--live-reload). Use SIGUSR1 to refresh existing external certificate files. Restart for other changes.
+
+### 离线镜像 · Offline image
+
+在 [Actions](https://github.com/isTrih/rble-docker/actions/workflows/container.yml) 的成功主分支运行中下载 `rble-docker-linux-amd64`，解压并在目标主机执行下列命令。归档包含运行镜像，不含任何服务器凭据或运行数据。
+
+Download and unzip the artifact from a successful main branch run. Verify it before loading on the destination Linux amd64 host. The image contains no site configuration or persistent data.
+
+```sh
+sha256sum -c SHA256SUMS
+docker load -i rble-linux-amd64.tar.gz
+docker image inspect "$(cat image.txt)" --format '{{.Id}}'
 ```
 
 ## 备份 · Backup

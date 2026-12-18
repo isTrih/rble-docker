@@ -27,6 +27,19 @@ in_server rble-server --version
 in_server cat /usr/local/share/doc/rble/REVISION
 check_network
 snapshot=$(in_server sha256sum /data/rble.ini)
+container=$(docker compose ps -q server)
+pid=$(docker inspect -f '{{.State.Pid}}' "$container")
+in_server sed -i 's/^registerName=Rble$/registerName=Studio/' /data/rble.ini
+docker compose kill -s HUP server
+for n in {1..30}; do
+  if docker compose logs | grep -F 'Rble live settings applied' >/dev/null; then break; fi
+  sleep 0.3
+done
+docker compose logs | grep -F 'Rble live settings applied' >/dev/null
+test "$pid" = "$(docker inspect -f '{{.State.Pid}}' "$container")"
+in_server sed -i 's/^registerName=Studio$/registerName=Rble/' /data/rble.ini
+docker compose kill -s HUP server
+check_network
 docker compose up --force-recreate -d --wait --wait-timeout 100
 test "$(in_server sha256sum /data/rble.ini)" = "$snapshot"
 check_network

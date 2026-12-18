@@ -20,6 +20,27 @@ jobs:
           docker compose up -d --build --wait --wait-timeout 100
       - name: Verify network, privileges and persistent volume
         run: bash scripts/test.sh
+      - name: Export tested image for offline Linux hosts
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p out
+          image=$(docker compose images -q server)
+          rev=$(docker compose exec -T server cat /usr/local/share/doc/rble/REVISION)
+          [[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+          tag="rble-server:${GITHUB_SHA:0:12}"
+          docker tag "$image" "$tag"
+          echo "$tag" > out/image.txt
+          echo "$rev" > out/server-revision.txt
+          docker save "$tag" | gzip -6 > out/rble-linux-amd64.tar.gz
+          cd out
+          sha256sum rble-linux-amd64.tar.gz image.txt server-revision.txt > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: rble-docker-linux-amd64
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
       - if: failure()
         run: docker compose logs --tail 80
       - if: always()
