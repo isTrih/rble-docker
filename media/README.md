@@ -38,6 +38,10 @@ docker compose config -q
 
 确认新版配套镜像、备份和迁移演练后再按托管模式部署。不要用旧身份镜像直接读取已迁移的数据库。管理员在角色页开放第 11 位上传权限，或按频道覆写。第 21 位用于管理存储与撤下。第 23 位独立控制频道文件上传。可见成员下载无需上传权限。默认普通成员权限保持不变。
 
+Private communities can set `RBLE_UNMETERED_MEMBERS=1` on the account service. Members with live sessions share the server's `MEDIA_TOTAL_QUOTA_BYTES` without a per-user quota, upload frequency cap or per-IP request budget. This also applies to chat and private conversations. Login protection and channel authorization remain active. Leave this off to keep the standard multi-user limits.
+
+私有社区可设置 `RBLE_UNMETERED_MEMBERS=1`。已认证的成员共享全站存储空间，不单设个人额度、上传频率和请求次数。登录防护、角色及频道权限、单个对象的格式与大小校验仍然生效。第三方 S3 使用同一套预签名直传流程，应用服务无需做流量整形。
+
 Roll out the matching images after testing backup and restore. Grant upload bit 11 explicitly, optionally per channel. Bit 21 controls the moderation view. Channel file uploads require bit 23. Downloads inherit channel visibility. The dashboard shows logical quota usage, not backend billing. No grants or storage credentials are logged.
 
 S3 compatibility requires SigV4 PUT with signed length, type, SHA-256 checksum and If-None-Match, checksum-enabled HEAD, conditional CopyObject with metadata replacement and DELETE. Check provider support before enabling uploads. AWS S3, R2, OSS, COS and MinIO may differ by version, region or policy. A failed check prevents publication. An unauthorised HEAD for a missing key may return HTTP 403 instead of 404. Keep the restricted policy and retry after uploading every part. `MEDIA_S3_ALLOW_HTTP=1` is restricted to disposable local tests.
