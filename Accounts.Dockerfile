@@ -22,6 +22,7 @@ FROM debian:bookworm-slim
 RUN install -d -m 0700 -o 10001 -g 10001 /accounts /private /run/rble
 COPY --from=build /rble-accounts /usr/local/bin/rble-accounts
 COPY LICENSE /usr/local/share/doc/rble-accounts/LICENSE
+COPY 3rdPartyLicenses/wasmtime_license.txt /usr/local/share/doc/rble-accounts/wasmtime_license.txt
 ARG RBLE_REV=local
 LABEL org.opencontainers.image.title="Rble accounts" \
       org.opencontainers.image.source="https://github.com/isTrih/rble" \
