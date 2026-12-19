@@ -62,9 +62,10 @@ test("lifecycle, CDN and application identities cannot cross object prefixes", (
   expect(delivery.Statement).toEqual([{
     Sid: "ReadOnlyPublishedMedia", Effect: "Allow", Action: "s3:GetObject", Resource: bucket + "media/*",
   }]);
-  expect(application.Statement).toHaveLength(2);
-  for (const [i, prefix] of ["incoming/", "media/"].entries()) {
+  expect(application.Statement).toHaveLength(3);
+  for (const [i, prefix] of ["incoming/", "media/", "private/*/"].entries()) {
     const stmt = application.Statement[i];
+    expect(Object.keys(stmt).sort()).toEqual(["Action", "Effect", "Resource", "Sid"]);
     expect(stmt.Resource).toBe(bucket + prefix + "*");
     expect(stmt.Effect).toBe("Allow");
     expect(stmt.Action).toEqual(["s3:PutObject", "s3:GetObject", ...(i ? ["s3:DeleteObject"] : [])]);
