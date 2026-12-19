@@ -1,0 +1,12 @@
+{
+  "Rules": [
+    {
+      "ID": "ExpireRbleStaging",
+      "Status": "Enabled",
+      "Filter": {"Prefix": "incoming/"},
+      "Expiration": {"Days": 1},
+      "NoncurrentVersionExpiration": {"NoncurrentDays": 1},
+      "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}
+    }
+  ]
+}

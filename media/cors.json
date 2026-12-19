@@ -1,0 +1,11 @@
+{
+  "CORSRules": [
+    {
+      "AllowedOrigins": ["https://admin.example.org"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["Content-Type", "Content-Length", "If-None-Match", "x-amz-checksum-sha256"],
+      "ExposeHeaders": ["ETag", "x-amz-checksum-sha256"],
+      "MaxAgeSeconds": 300
+    }
+  ]
+}

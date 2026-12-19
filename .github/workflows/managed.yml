@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 env:
-  RBLE_REV: b839734cd81af0975bad38e0543621df2e8beb25
+  RBLE_REV: 7c681d5eb77970fc19a4f8eec351cedb6dbd8672
   COMPOSE_PROJECT_NAME: rble-ci
   COMPOSE_FILE: compose.managed.yaml:compose.storage.yaml
   RBLE_DATA_ROOT: ${{ github.workspace }}/disposable
@@ -33,6 +33,11 @@ jobs:
           ref: ${{ env.RBLE_REV }}
           submodules: true
           persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.2.20"
+      - name: Check optional object storage isolation and policies
+        run: bun test scripts/media.test.ts
       - name: Validate Compose and build managed runtime images
         run: |
           test "$(git -C ../rble rev-parse HEAD)" = "$RBLE_REV"

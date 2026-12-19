@@ -1,0 +1,41 @@
+# Independent S3 server. Expose via a dedicated TLS endpoint outside Rble.
+# Keep bucket administration credentials separate from account service keys.
+services:
+  storage:
+    image: ${RBLE_STORAGE_IMAGE:-rble-rustfs:1.1.0}
+    pull_policy: never
+    user: "10002:10002"
+    read_only: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777
+    cpus: ${RBLE_STORAGE_CPU:-1.0}
+    mem_limit: ${RBLE_STORAGE_MEMORY:-768m}
+    pids_limit: 256
+    stop_grace_period: 45s
+    environment:
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_REGION: ${MEDIA_S3_REGION:-us-east-1}
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_CONSOLE_ADDRESS: "127.0.0.1:9001"
+      RUSTFS_ACCESS_KEY_FILE: /run/secrets/storage_access
+      RUSTFS_SECRET_KEY_FILE: /run/secrets/storage_secret
+      RUSTFS_OBS_LOG_DIRECTORY: /tmp/logs
+    secrets: [storage_access, storage_secret]
+    volumes:
+      - type: bind
+        source: ${RBLE_OBJECTS_ROOT:?absolute private data directory owned by uid 10002}
+        target: /objects
+        bind: {create_host_path: false}
+    ports:
+      - "${RBLE_STORAGE_BIND_IP:-127.0.0.1}:${RBLE_STORAGE_PORT:-9000}:9000/tcp"
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+secrets:
+  storage_access:
+    file: ${RBLE_STORAGE_ACCESS_FILE:?private storage administrator ID file}
+  storage_secret:
+    file: ${RBLE_STORAGE_SECRET_FILE:?private storage administrator secret file}

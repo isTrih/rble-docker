@@ -1,6 +1,6 @@
 # Rble Docker
 
-[服务端 · Server](https://github.com/isTrih/rble) · [中文部署指南](https://github.com/isTrih/rble-docs/blob/feat/bilingual-rble/guides/zh/managed.md) · [English installation guide](https://github.com/isTrih/rble-docs/blob/feat/bilingual-rble/guides/en/managed.md)
+[服务端 · Server](https://github.com/isTrih/rble) · [中文部署指南](https://github.com/isTrih/rble-docs/blob/main/guides/zh/managed.md) · [English installation guide](https://github.com/isTrih/rble-docs/blob/main/guides/en/managed.md)
 
 在 Linux 上使用 Docker Engine、BuildKit 和新版 Compose v2。默认仅发布回环端口。两个部署模式独立选择，切换前先完成备份与恢复演练。
 
@@ -16,8 +16,8 @@
 In a new directory, check out these two repositories side by side. Use a local Linux Docker context. The [build workflow](.github/workflows/managed.yml) pins the reviewed public core commit. Keep this shell and directory for all managed commands.
 
 ```sh
-git clone --branch feat/identity-compose https://github.com/isTrih/rble-docker.git
-git clone --branch feat/rust-identity-core https://github.com/isTrih/rble.git
+git clone --branch feat/media-storage https://github.com/isTrih/rble-docker.git
+git clone --branch feat/media-direct https://github.com/isTrih/rble.git
 cd rble-docker
 export RBLE_REV=$(sed -n 's/^  RBLE_REV: //p' .github/workflows/managed.yml)
 test "${#RBLE_REV}" -eq 40
@@ -73,7 +73,15 @@ docker compose kill -s SIGUSR1 accounts
 - Default ports bind to `127.0.0.1`. Before public access, configure `RBLE_BIND_IP`, TLS and network policy. Keep `allowping=true` inside voice for the health check. Keep the managed project name, storage mounts and overlays consistent between commands.
 - 托管版语音可用 `docker compose kill -s HUP server` 热更新 `registerName`、`welcometext`、`serverpassword`、`timeout`、`textmessagelength` 和 `bandwidth`（16000–558000 bit/s）。无效批次整批拒绝。访客密码在托管认证中不生效。已配置的语音证书可用 `SIGUSR1` 重读。
 - Back up both databases, private files, TLS, configuration and versioned location data at the same quiescent point. Stop writes first. Check both databases for integrity on an isolated restore. Record both previous image IDs and the Compose revision. Never remove persistent volumes from an active deployment.
-- 先在隔离目录验证新镜像和迁移。停写并确认频道空闲后使用原项目、原服务名与原挂载替换镜像。若已迁移数据库，回滚时配套恢复升级前的两库、私有文件和两个旧镜像，核对撤销记录后再开放访问。详见[备份与恢复](https://github.com/isTrih/rble-docs/blob/feat/bilingual-rble/guides/zh/backup.md)。
+- 先在隔离目录验证新镜像和迁移。停写并确认频道空闲后使用原项目、原服务名与原挂载替换镜像。若已迁移数据库，回滚时配套恢复升级前的两库、私有文件和两个旧镜像，核对撤销记录后再开放访问。详见[备份与恢复](https://github.com/isTrih/rble-docs/blob/main/guides/zh/backup.md)。
+
+### 可选媒体存储 · Optional direct uploads
+
+[部署与策略模板 · Setup and policies](media/README.md) · [S3 overlay](compose.media.yaml) · [RustFS](compose.rustfs.yaml)
+
+默认关闭。头像、图片与视频由客户端直传对象存储。身份服务只处理凭证与元数据，原语音端口和持久目录保持不变。
+
+Uploads go straight to object storage. The optional service and its administrator credentials are isolated from the voice process.
 
 ### 离线包 · Offline bundle
 
