@@ -16,8 +16,8 @@
 In a new directory, check out these two repositories side by side. Use a local Linux Docker context. The [build workflow](.github/workflows/managed.yml) pins the reviewed public core commit. Keep this shell and directory for all managed commands.
 
 ```sh
-git clone --branch feat/media-storage https://github.com/isTrih/rble-docker.git
-git clone --branch feat/media-direct https://github.com/isTrih/rble.git
+git clone --branch feat/managed-community-storage https://github.com/isTrih/rble-docker.git
+git clone --branch feat/community-directory https://github.com/isTrih/rble.git
 cd rble-docker
 export RBLE_REV=$(sed -n 's/^  RBLE_REV: //p' .github/workflows/managed.yml)
 test "${#RBLE_REV}" -eq 40
@@ -77,7 +77,7 @@ docker compose kill -s SIGUSR1 accounts
 
 ### 可选媒体存储 · Optional direct uploads
 
-[部署与策略模板 · Setup and policies](media/README.md) · [S3 overlay](compose.media.yaml) · [RustFS](compose.rustfs.yaml)
+[部署与策略模板 · Setup and policies](media/README.md) · [S3 overlay](compose.media.yaml) · [RustFS](compose.rustfs.yaml) · [直连 TLS · Native TLS](compose.rustfs-tls.yaml)
 
 默认关闭。头像、图片与视频由客户端直传对象存储。身份服务只处理凭证与元数据，原语音端口和持久目录保持不变。
 

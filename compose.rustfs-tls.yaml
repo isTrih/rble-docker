@@ -1,0 +1,13 @@
+# Mount only the published storage certificate and key, never the ACME tree.
+services:
+  storage:
+    environment:
+      RUSTFS_TLS_PATH: /run/storage-tls
+      RUSTFS_TLS_RELOAD_ENABLE: "true"
+      RUSTFS_TLS_RELOAD_INTERVAL: "5"
+    volumes:
+      - type: bind
+        source: ${RBLE_STORAGE_TLS_DIR:?dedicated RustFS TLS directory}
+        target: /run/storage-tls
+        read_only: true
+        bind: {create_host_path: false}

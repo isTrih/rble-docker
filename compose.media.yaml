@@ -9,6 +9,7 @@ services:
       MEDIA_S3_STYLE: ${MEDIA_S3_STYLE:-path}
       MEDIA_S3_ALLOW_HTTP: ${MEDIA_S3_ALLOW_HTTP:-0}
       MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:?public CDN base including any path prefix}
+      MEDIA_TOTAL_QUOTA_BYTES: ${MEDIA_TOTAL_QUOTA_BYTES:-}
       MEDIA_USER_QUOTA_BYTES: ${MEDIA_USER_QUOTA_BYTES:-2147483648}
       MEDIA_S3_ACCESS_KEY_FILE: /run/secrets/media_access
       MEDIA_S3_SECRET_KEY_FILE: /run/secrets/media_secret

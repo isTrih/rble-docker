@@ -13,6 +13,8 @@ const release = {
 };
 if (!Object.hasOwn(release,arch)) throw Error("Choose arm64 or amd64");
 const [abi,sha256]=release[arch as keyof typeof release];
+// A cross-platform build must not replace the host architecture used by local tests.
+const image="rble-rustfs:"+version+((arch==="arm64") === (process.arch==="arm64")?"":"-"+arch);
 const tmp=mkdtempSync(join(tmpdir(),"rble-storage-"));
 const context=join(tmp,"build");
 function execute(...args:string[]) {
@@ -35,8 +37,12 @@ try{
   execute(...fetch,"https://raw.githubusercontent.com/rustfs/rustfs/"+version+"/LICENSE","-o",license);
   await verify(license,"8ef87773cd6df917c9cf75bdb3075d92b78ad4cdf8e51d6c98030292442524d8");
   execute("unzip","-q",zip,"rustfs","-d",context);
+  // Optional trusted LLVM tool. Only remove debug sections, keep symbols,
+  // the binary's license and the signed source archive unchanged.
+  if(process.env.RBLE_LLVM_STRIP) execute(process.env.RBLE_LLVM_STRIP,"--strip-debug",join(context,"rustfs"));
   execute("docker","build","--platform","linux/"+arch,"-f",join(import.meta.dir,"../RustFS.Dockerfile"),
-    "-t","rble-rustfs:"+version,context);
+    "-t",image,context);
+  console.log("Built",image,"linux/"+arch);
 }finally{
   rmSync(tmp,{recursive:true,force:true});
 }

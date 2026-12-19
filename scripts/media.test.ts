@@ -77,3 +77,22 @@ test("lifecycle, CDN and application identities cannot cross object prefixes", (
   expect(cors.CORSRules[0].AllowedOrigins).toEqual(["https://admin.example.org"]);
   expect(cors.CORSRules[0].AllowedHeaders).toContain("x-amz-checksum-sha256");
 });
+
+test("direct TLS loads a dedicated read-only directory without exposing ACME to object storage", () => {
+  const overlays = ["rustfs", "rustfs-tls"];
+  expect(compose(overlays).exitCode).not.toBe(0);
+  const dir = "/fixture/tls/storage";
+  const result = compose(overlays, { ...config, RBLE_STORAGE_TLS_DIR: dir });
+  expect(result.exitCode).toBe(0);
+  const { services } = JSON.parse(result.stdout.toString());
+  const { storage } = services;
+  const mount = storage.volumes.find((v: { source: string }) => v.source === dir);
+  expect(mount.read_only).toBe(true);
+  expect(mount.target).toBe("/run/storage-tls");
+  expect(storage.environment.RUSTFS_TLS_PATH).toBe(mount.target);
+  expect(storage.environment.RUSTFS_TLS_RELOAD_ENABLE).toBe("true");
+  expect(storage.environment.RUSTFS_TLS_RELOAD_INTERVAL).toBe("5");
+  expect(storage.ports).toHaveLength(1);
+  expect(JSON.stringify(services.accounts)).not.toContain(dir);
+  expect(JSON.stringify(services.server)).not.toContain(dir);
+});
