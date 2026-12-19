@@ -13,6 +13,10 @@ Disabled by default. Clients PUT directly to S3. The application handles JSON me
 
 Use separate, scoped IAM identities for the application and CDN. The sample policies target the bucket named above. Keep staging private. Merge the lifecycle rule only for staging. For versioned buckets, review retention and delete markers. Invalidate the CDN on takedown. Native apps require no CORS configuration. For browser-based upload tooling, set an exact origin. Serve media on a separate origin with nosniff and restrictive CSP. Treat metadata as untrusted and enforce client decoding budgets.
 
+频道文件和私聊附件使用 `private/<随机标识>/<对象类型>`。仅给应用身份增加 [identity-policy.json](identity-policy.json) 中的私有对象权限。升级现有桶时保留原有密钥，先核对策略差异。禁止将 `private/` 加入 CDN 或匿名策略。验证匿名读取被拒绝，已授权的签名 Range 请求按段返回 206。下载签名在 60 秒后失效。
+
+Keep channel files and private message attachments under `private/`. Update only the scoped application identity. Keep the same credentials and preserve the existing CDN policy. Test that anonymous GET fails and that an authorized signed range returns 206. Never log presigned URLs.
+
 ## 2. 接入服务 · Account service
 
 在安全的 Compose 配置中设置下列项目，保留现有数据库持久化及证书挂载。应用密钥只用两个单独的 0600 文件传入，文件需由容器 UID 10001 可读。不要将密钥内容写入环境文件、命令行或构建上下文。
@@ -32,9 +36,9 @@ export COMPOSE_FILE="${COMPOSE_FILE}:compose.media.yaml"
 docker compose config -q
 ```
 
-确认新版配套镜像、备份和迁移演练后再按托管模式部署。不要用旧身份镜像直接读取已迁移的数据库。管理员在角色页开放第 11 位上传权限，或按频道覆写。第 21 位用于管理存储与撤下。默认普通成员权限保持不变。
+确认新版配套镜像、备份和迁移演练后再按托管模式部署。不要用旧身份镜像直接读取已迁移的数据库。管理员在角色页开放第 11 位上传权限，或按频道覆写。第 21 位用于管理存储与撤下。第 23 位独立控制频道文件上传。可见成员下载无需上传权限。默认普通成员权限保持不变。
 
-Roll out the matching images after testing backup and restore. Grant upload bit 11 explicitly, optionally per channel. Bit 21 controls the moderation view. The dashboard shows logical quota usage, not backend billing. No grants or storage credentials are logged.
+Roll out the matching images after testing backup and restore. Grant upload bit 11 explicitly, optionally per channel. Bit 21 controls the moderation view. Channel file uploads require bit 23. Downloads inherit channel visibility. The dashboard shows logical quota usage, not backend billing. No grants or storage credentials are logged.
 
 S3 compatibility requires SigV4 PUT with signed length, type, SHA-256 checksum and If-None-Match, checksum-enabled HEAD, conditional CopyObject with metadata replacement and DELETE. Check provider support before enabling uploads. AWS S3, R2, OSS, COS and MinIO may differ by version, region or policy. A failed check prevents publication. An unauthorised HEAD for a missing key may return HTTP 403 instead of 404. Keep the restricted policy and retry after uploading every part. `MEDIA_S3_ALLOW_HTTP=1` is restricted to disposable local tests.
 
