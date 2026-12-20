@@ -12,7 +12,9 @@ COPY accounts/migrations accounts/migrations
 COPY crates/rble-protocol crates/rble-protocol
 COPY crates/rble-core/Cargo.toml crates/rble-core/Cargo.toml
 COPY clients/desktop/Cargo.toml clients/desktop/Cargo.toml
-RUN mkdir -p crates/rble-core/src clients/desktop/src && touch crates/rble-core/src/lib.rs clients/desktop/src/lib.rs
+COPY clients/watch/Cargo.toml clients/watch/Cargo.toml
+RUN mkdir -p crates/rble-core/src clients/desktop/src clients/watch/src && \
+    touch crates/rble-core/src/lib.rs clients/desktop/src/lib.rs clients/watch/src/lib.rs
 ARG TARGETARCH
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=rble-accounts-${TARGETARCH},target=/src/target,sharing=locked \

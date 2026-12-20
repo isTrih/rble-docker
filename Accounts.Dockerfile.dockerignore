@@ -19,5 +19,6 @@
 !crates/rble-protocol/src/release-public.txt
 !crates/rble-core/Cargo.toml
 !clients/desktop/Cargo.toml
+!clients/watch/Cargo.toml
 !LICENSE
 !3rdPartyLicenses/wasmtime_license.txt
