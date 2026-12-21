@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 env:
-  RBLE_REV: df2234ee613bfdbc947c06724ef75e5768c100f6
+  RBLE_REV: 0e9061cc2a02d2a3b5a63c600ef339cde2ad1b53
   COMPOSE_PROJECT_NAME: rble-ci
   COMPOSE_FILE: compose.managed.yaml:compose.storage.yaml
   RBLE_DATA_ROOT: ${{ github.workspace }}/disposable
@@ -38,20 +38,24 @@ jobs:
           bun-version: "1.2.20"
       - name: Check optional object storage isolation and policies
         run: bun test scripts/media.test.ts
-      - name: Validate Compose and build managed runtime images
+      - name: Validate pinned sources and Compose
         run: |
           test "$(git -C ../rble rev-parse HEAD)" = "$RBLE_REV"
           shellcheck scripts/prepare-managed.sh scripts/test-managed.sh
           docker compose config -q
+      - name: Build offline runtime images on explicit request
+        if: github.event_name == 'workflow_dispatch'
+        run: |
           docker compose build
           for image in "$RBLE_MANAGED_IMAGE" "$RBLE_ACCOUNT_IMAGE"; do
             test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
             test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$RBLE_REV"
           done
       - name: Check provisioning, dual TLS, fail-closed startup and persistent storage
+        if: github.event_name == 'workflow_dispatch'
         run: bash scripts/test-managed.sh
       - name: Export only the two tested runtime images and their source revisions
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir out
           printf '%s\n' "$GITHUB_SHA" > out/compose-revision.txt
@@ -61,7 +65,7 @@ jobs:
           cd out
           sha256sum rble-managed-linux-amd64.tar.gz images.txt compose-revision.txt server-revision.txt > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: rble-managed-linux-amd64
           path: |

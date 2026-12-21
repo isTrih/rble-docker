@@ -16,7 +16,7 @@
 In a new directory, check out these two repositories side by side. Use a local Linux Docker context. The [build workflow](.github/workflows/managed.yml) pins the reviewed public core commit. Keep this shell and directory for all managed commands.
 
 ```sh
-git clone --branch feat/managed-community-storage https://github.com/isTrih/rble-docker.git
+git clone --branch main https://github.com/isTrih/rble-docker.git
 git clone --branch feat/community-directory https://github.com/isTrih/rble.git
 cd rble-docker
 export RBLE_REV=$(sed -n 's/^  RBLE_REV: //p' .github/workflows/managed.yml)
@@ -85,7 +85,9 @@ Uploads go straight to object storage. The optional service and its administrato
 
 ### 离线包 · Offline bundle
 
-Download `rble-managed-linux-amd64` from a successful [managed build](https://github.com/isTrih/rble-docker/actions/workflows/managed.yml). Verify the source revisions against the trusted run and compare checksums before importing. Select the two versioned images via `RBLE_MANAGED_IMAGE` and `RBLE_ACCOUNT_IMAGE`. Continue with provisioning only for a new installation.
+Build the deployment images locally with Docker. For an amd64 server on an Apple Silicon builder, export `DOCKER_DEFAULT_PLATFORM=linux/amd64` before building and verify the output with `docker image inspect`. Pushes and pull requests run validation only. The optional offline workflows build images only when an operator explicitly selects **Run workflow**.
+
+For an independent offline test, download `rble-managed-linux-amd64` from a successful [managed build](https://github.com/isTrih/rble-docker/actions/workflows/managed.yml). Verify the source revisions against the trusted run and compare checksums before importing. Select the two versioned images via `RBLE_MANAGED_IMAGE` and `RBLE_ACCOUNT_IMAGE`. Continue with provisioning only for a new installation.
 
 ```sh
 sha256sum -c SHA256SUMS
@@ -99,7 +101,7 @@ docker image inspect --format '{{.Id}} {{.Architecture}}' "$RBLE_MANAGED_IMAGE" 
 
 ## 独立语音 · Standalone voice
 
-Use a fresh shell without the managed environment. This mode preserves the original guest relay and named volume. Keep projects and storage separate. The legacy workflow produces a single `rble-docker-linux-amd64` artifact.
+Use a fresh shell without the managed environment. This mode preserves the original guest relay and named volume. Keep projects and storage separate. The manually dispatched legacy workflow produces a single `rble-docker-linux-amd64` artifact.
 
 ```sh
 git clone https://github.com/isTrih/rble-docker.git

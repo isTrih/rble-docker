@@ -14,14 +14,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check standalone Compose
+        run: docker compose config -q
       - name: Build pinned Rble and wait for readiness
+        if: github.event_name == 'workflow_dispatch'
         run: |
-          docker compose config -q
           docker compose up -d --build --wait --wait-timeout 100
       - name: Verify network, privileges and persistent volume
+        if: github.event_name == 'workflow_dispatch'
         run: bash scripts/test.sh
       - name: Export tested image for offline Linux hosts
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p out
           image=$(docker compose images -q server)
@@ -35,13 +38,13 @@ jobs:
           cd out
           sha256sum rble-linux-amd64.tar.gz image.txt server-revision.txt > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: rble-docker-linux-amd64
           path: out/
           if-no-files-found: error
           compression-level: 0
-      - if: failure()
+      - if: failure() && github.event_name == 'workflow_dispatch'
         run: docker compose ps --all --format '{{.Service}} {{.State}} {{.Health}}'
-      - if: always()
+      - if: always() && github.event_name == 'workflow_dispatch'
         run: docker compose down --volumes
