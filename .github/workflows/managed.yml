@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 env:
-  RBLE_REV: 4adaf6192e25be8cebd93e991081b35af32855ed
+  RBLE_REV: f7a23350aacefb29a6aa7894c50956377251d836
   COMPOSE_PROJECT_NAME: rble-ci
   COMPOSE_FILE: compose.managed.yaml:compose.storage.yaml
   RBLE_DATA_ROOT: ${{ github.workspace }}/disposable
